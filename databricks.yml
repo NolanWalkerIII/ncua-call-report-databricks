@@ -1,0 +1,36 @@
+# Databricks Asset Bundle for the NCUA Call Report ETL.
+# Validate the dev target before deploying.
+bundle:
+  name: ncua_call_report
+
+variables:
+  catalog:
+    description: Unity Catalog catalog to write to
+    default: workspace
+  schema:
+    description: Schema (database) for all NCUA tables and the raw volume
+  volume:
+    description: UC Volume (inside the schema) that holds downloaded zips and extracts
+    default: raw
+  schedule_pause_status:
+    description: PAUSED by default; set UNPAUSED explicitly after validating prod
+    default: PAUSED
+
+include:
+  - resources/*.yml
+
+targets:
+  dev:
+    mode: development
+    default: true
+    variables:
+      schema: ncua_call_report_dev
+    workspace:
+      root_path: ~/.bundle/${bundle.name}/${bundle.target}
+
+  prod:
+    mode: production
+    variables:
+      schema: ncua_call_report_prod
+    workspace:
+      root_path: ~/.bundle/${bundle.name}/${bundle.target}

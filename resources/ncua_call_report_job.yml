@@ -1,0 +1,87 @@
+resources:
+  jobs:
+    ncua_call_report_etl:
+      name: "NCUA Call Report ETL"
+      description: >
+        Downloads NCUA quarterly call report zips (1994-03 onward), lands them in a UC
+        Volume, loads bronze/silver/gold Delta tables, and applies AI/Genie metadata.
+        Idempotent: safe to run monthly; quarters already loaded are skipped unless forced.
+
+      # Runs monthly. NCUA publishes each quarter ~2-3 months after quarter end on an
+      # irregular date, so a monthly idempotent run picks up the new quarter within a
+      # month of publication. No new data => near no-op.
+      schedule:
+        quartz_cron_expression: "0 0 10 15 * ?"
+        timezone_id: "America/New_York"
+        pause_status: ${var.schedule_pause_status}
+
+      max_concurrent_runs: 1
+
+      parameters:
+        # Earliest quarter to load. Set later (e.g. 2015-12) to shrink the historical backfill.
+        - name: start_period
+          default: "1994-03"
+        # "" = auto (through the most recently completed quarter). Or e.g. "2024-12".
+        - name: end_period
+          default: ""
+        # Comma-separated quarters to force re-download + full reprocess (NCUA posts
+        # "Revised" files at the same URL), e.g. "2024-03,2024-12". Or "all".
+        - name: force_periods
+          default: ""
+        # "true" rebuilds silver + gold from all of bronze even if no new quarters landed.
+        - name: full_refresh
+          default: "false"
+
+      tasks:
+        - task_key: ingest
+          notebook_task:
+            notebook_path: ../src/00_ingest_download.py
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: ${var.schema}
+              volume: ${var.volume}
+
+        - task_key: bronze
+          depends_on: [{ task_key: ingest }]
+          notebook_task:
+            notebook_path: ../src/01_bronze_load.py
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: ${var.schema}
+              volume: ${var.volume}
+
+        - task_key: silver
+          depends_on: [{ task_key: bronze }]
+          notebook_task:
+            notebook_path: ../src/02_silver_transform.py
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: ${var.schema}
+
+        - task_key: gold
+          depends_on: [{ task_key: silver }]
+          notebook_task:
+            notebook_path: ../src/03_gold_summary.py
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: ${var.schema}
+
+        - task_key: ai_metadata
+          depends_on: [{ task_key: gold }]
+          notebook_task:
+            notebook_path: ../src/04_ai_metadata.py
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: ${var.schema}
+
+      # Tasks run on serverless compute by default (no cluster spec). If your workspace
+      # does not have serverless jobs enabled, uncomment the block below and add
+      # `job_cluster_key: etl_cluster` to each task above.
+      #
+      # job_clusters:
+      #   - job_cluster_key: etl_cluster
+      #     new_cluster:
+      #       spark_version: 15.4.x-scala2.12
+      #       node_type_id: i3.xlarge        # AWS; use Standard_DS3_v2 on Azure
+      #       num_workers: 2
+      #       data_security_mode: SINGLE_USER

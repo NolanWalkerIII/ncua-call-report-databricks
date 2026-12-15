@@ -1,0 +1,22 @@
+# Databricks CLI local deployment state (per-machine, not source)
+.databricks/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# macOS / iCloud
+.DS_Store
+.iCloud*
+*.icloud
+
+# Local credentials and copied datasets
+.databrickscfg
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.zip
