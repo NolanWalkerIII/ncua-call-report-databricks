@@ -190,3 +190,7 @@ Add a row to `METRICS` in `src/03_gold_summary.py` (name, account code list, com
 the account code catalog is queryable in `silver_account_dictionary`. Rerun the job
 (gold rebuilds fully each run). The original notebook's shares/loans/loan-loss detail
 cells were stubs; that detail is already available via the long table.
+
+## License
+
+The code in this repository is licensed under the [Apache License, Version 2.0](LICENSE). This license applies to the bundle code, not to the public NCUA Call Report data it downloads.
